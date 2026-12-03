@@ -9,6 +9,7 @@ WORKDIR /workspace
 RUN rustup target add wasm32-wasip1-threads
 
 ENV RUSTFLAGS="-C link-arg=--export=__wasilibc_cwd -C link-arg=--export=malloc -C opt-level=s"
+ENV CARGO_PROFILE_RELEASE_STRIP=false
 RUN cargo update && cargo build --release --target wasm32-wasip1-threads --no-default-features
 
 SHELL ["/bin/bash", "-c"]
