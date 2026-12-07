@@ -10,12 +10,28 @@ RUN rustup target add wasm32-wasip1-threads
 
 ENV RUSTFLAGS="-C link-arg=--export=__wasilibc_cwd -C link-arg=--export=malloc -C opt-level=s"
 ENV CARGO_PROFILE_RELEASE_STRIP=false
-RUN cargo update && cargo build --release --target wasm32-wasip1-threads --no-default-features
 
 SHELL ["/bin/bash", "-c"]
-RUN for f in target/wasm32-wasip1-threads/release/*.wasm; do wasm-opt -o "target/$(basename $f)" --flatten --rereloop --converge -Os "$f"; done
 
-RUN for f in target/*.wasm; do \
+RUN cargo update && cargo fetch --target wasm32-wasip1-threads
+
+# bytecount uses wasm SIMD unconditionally on wasm32, which wasm2go does not
+# support. With fat LTO, it also causes simd128 to be enabled for the entire
+# module. Patch out its wasm32 code path to use the portable implementation.
+RUN set -euo pipefail; \
+    if bytecount_id=$(cargo pkgid bytecount 2> /dev/null); then \
+      bytecount_src=$(echo "$CARGO_HOME"/registry/src/*/"bytecount-${bytecount_id##*@}"); \
+      cp -r "$bytecount_src" /bytecount; \
+      grep -q 'target_arch = "wasm32"' /bytecount/src/lib.rs; \
+      sed -i 's/target_arch = "wasm32"/target_arch = "wasm32-disabled"/' /bytecount/src/lib.rs; \
+      printf '\n[patch.crates-io]\nbytecount = { path = "/bytecount" }\n' >> Cargo.toml; \
+    fi
+
+RUN cargo build --release --target wasm32-wasip1-threads --no-default-features
+
+RUN set -euo pipefail; for f in target/wasm32-wasip1-threads/release/*.wasm; do wasm-opt -o "target/$(basename $f)" --flatten --rereloop --converge -Os "$f"; done
+
+RUN set -euo pipefail; for f in target/*.wasm; do \
       pages=$(wasm-objdump -x "$f" | grep -oE 'initial=[0-9]+' | head -1 | grep -oE '[0-9]+'); \
       printf '// Code generated from %s. DO NOT EDIT.\n\npackage wasm2go\n\nconst initialPages = %s\n' "$(basename "$f")" "$pages" > "${f%.wasm}.memory.go"; \
     done
@@ -25,6 +41,6 @@ FROM golang:1.27-trixie
 COPY --from=wasm /workspace/target/*.wasm /build/
 COPY --from=wasm /workspace/target/*.memory.go /build/
 SHELL ["/bin/bash", "-c"]
-RUN for f in /build/*.wasm; do go run github.com/ncruces/wasm2go@v0.4.10 -unsafe < "$f" > "$f".go; sed -i '1i //go:build !codeanalysis' "$f".go; done
+RUN set -euo pipefail; for f in /build/*.wasm; do go run github.com/ncruces/wasm2go@v0.4.10 -unsafe < "$f" > "$f".go; sed -i '1i //go:build !codeanalysis' "$f".go; done
 
 CMD ["bash", "-c", "cp /build/*.go /out/"]
