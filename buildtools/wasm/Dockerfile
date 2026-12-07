@@ -8,7 +8,9 @@ WORKDIR /workspace
 
 RUN rustup target add wasm32-wasip1-threads
 
-ENV RUSTFLAGS="-C link-arg=--export=__wasilibc_cwd -C link-arg=--export=malloc -C opt-level=s"
+# Exporting chdir makes wasi-libc link its cwd-aware path resolution, which
+# reads __wasilibc_cwd. Without it, relative paths resolve against "/".
+ENV RUSTFLAGS="-C link-arg=--export=__wasilibc_cwd -C link-arg=--export=chdir -C link-arg=--export=malloc -C opt-level=s"
 ENV CARGO_PROFILE_RELEASE_STRIP=false
 
 SHELL ["/bin/bash", "-c"]
