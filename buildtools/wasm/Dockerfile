@@ -29,6 +29,18 @@ RUN set -euo pipefail; \
       printf '\n[patch.crates-io]\nbytecount = { path = "/bytecount" }\n' >> Cargo.toml; \
     fi
 
+# std::process::id panics on WASI. ryl only uses it to make temporary file
+# names unique across processes, so replace it with a random per-process value.
+RUN set -euo pipefail; \
+    files=$(grep -rlF --include='*.rs' 'std::process::id()' src crates || true); \
+    if [[ -n "$files" ]]; then \
+      sed -i 's#std::process::id()#{ static PROCESS_ID: std::sync::OnceLock<u32> = std::sync::OnceLock::new(); *PROCESS_ID.get_or_init(|| { use std::hash::BuildHasher; std::collections::hash_map::RandomState::new().hash_one(0u8) as u32 }) }#g' $files; \
+    fi; \
+    if grep -rnF --include='*.rs' 'process::id()' src crates; then \
+      echo "unpatched process::id calls remain" >&2; \
+      exit 1; \
+    fi
+
 RUN cargo build --release --target wasm32-wasip1-threads --no-default-features
 
 RUN set -euo pipefail; for f in target/wasm32-wasip1-threads/release/*.wasm; do wasm-opt -o "target/$(basename $f)" --flatten --rereloop --converge -Os "$f"; done
