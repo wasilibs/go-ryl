@@ -14,6 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"syscall"
+	"time"
 
 	"github.com/wasilibs/go-ryl/internal/wasm/memory"
 )
@@ -60,6 +61,10 @@ const (
 
 	// lookupflags.
 	lookupSymlinkFollow = 1 << 0
+
+	// clockid values.
+	clockRealtime  = 0
+	clockMonotonic = 1
 )
 
 // ExitCode is panicked by proc_exit and recovered by RunModule so the guest's
@@ -201,6 +206,7 @@ type HostWASI struct {
 	mem    *HostMemory
 	args   []string
 	env    []string
+	start  time.Time // origin of the monotonic clock
 
 	mu      sync.Mutex
 	fds     map[int32]*fdEntry
@@ -212,6 +218,7 @@ func NewHostWASI(mem *HostMemory, stdin io.Reader, stdout, stderr io.Writer, arg
 	w := &HostWASI{
 		stdin: stdin, stdout: stdout, stderr: stderr,
 		mem: mem, args: args, env: env,
+		start:  time.Now(),
 		fds:    make(map[int32]*fdEntry),
 		nextFD: preopenFD + 1,
 	}
@@ -459,6 +466,17 @@ func (w *HostWASI) Xfd_filestat_set_size(fd int32, size int64) int32 {
 		return errnoBadf
 	}
 	if err := e.file.Truncate(size); err != nil {
+		return errnoFromErr(err)
+	}
+	return errnoSuccess
+}
+
+func (w *HostWASI) Xfd_sync(fd int32) int32 {
+	e := w.lookup(fd)
+	if e == nil || e.file == nil {
+		return errnoBadf
+	}
+	if err := e.file.Sync(); err != nil {
 		return errnoFromErr(err)
 	}
 	return errnoSuccess
@@ -726,6 +744,21 @@ func (w *HostWASI) Xpath_rename(dirfd, oldPtr, oldLen, newDirfd, newPtr, newLen 
 	return errnoSuccess
 }
 
+func (w *HostWASI) Xpath_link(oldDirfd, _, oldPtr, oldLen, newDirfd, newPtr, newLen int32) int32 {
+	oldP, errno := w.hostPath(oldDirfd, oldPtr, oldLen)
+	if errno != errnoSuccess {
+		return errno
+	}
+	newP, errno := w.hostPath(newDirfd, newPtr, newLen)
+	if errno != errnoSuccess {
+		return errno
+	}
+	if err := os.Link(oldP, newP); err != nil {
+		return errnoFromErr(err)
+	}
+	return errnoSuccess
+}
+
 func (w *HostWASI) Xpath_readlink(dirfd, pathPtr, pathLen, buf, bufLen, bufusedPtr int32) int32 {
 	p, errno := w.hostPath(dirfd, pathPtr, pathLen)
 	if errno != errnoSuccess {
@@ -741,6 +774,20 @@ func (w *HostWASI) Xpath_readlink(dirfd, pathPtr, pathLen, buf, bufLen, bufusedP
 }
 
 // --- misc ---
+
+func (w *HostWASI) Xclock_time_get(clockID int32, _ int64, resultPtr int32) int32 {
+	var ns int64
+	switch clockID {
+	case clockRealtime:
+		ns = time.Now().UnixNano()
+	case clockMonotonic:
+		ns = int64(time.Since(w.start))
+	default:
+		return errnoInval
+	}
+	w.mem.WriteUint64Le(resultPtr, uint64(ns)) //nolint:gosec // clock readings are non-negative
+	return errnoSuccess
+}
 
 func (w *HostWASI) Xrandom_get(buf, bufLen int32) int32 {
 	if _, err := rand.Read(w.mem.Buf[buf : buf+bufLen]); err != nil {
