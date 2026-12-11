@@ -38,6 +38,7 @@ type Xwasi = interface {
 type Xwasi_snapshot_preview1 = interface {
 	Xargs_get(v0, v1 int32) int32
 	Xargs_sizes_get(v0, v1 int32) int32
+	Xclock_time_get(v0 int32, v1 int64, v2 int32) int32
 	Xenviron_get(v0, v1 int32) int32
 	Xenviron_sizes_get(v0, v1 int32) int32
 	Xfd_close(v0 int32) int32
@@ -49,9 +50,11 @@ type Xwasi_snapshot_preview1 = interface {
 	Xfd_read(v0, v1, v2, v3 int32) int32
 	Xfd_readdir(v0, v1, v2 int32, v3 int64, v4 int32) int32
 	Xfd_seek(v0 int32, v1 int64, v2, v3 int32) int32
+	Xfd_sync(v0 int32) int32
 	Xfd_write(v0, v1, v2, v3 int32) int32
 	Xpath_create_directory(v0, v1, v2 int32) int32
 	Xpath_filestat_get(v0, v1, v2, v3, v4 int32) int32
+	Xpath_link(v0, v1, v2, v3, v4, v5, v6 int32) int32
 	Xpath_open(v0, v1, v2, v3, v4 int32, v5, v6 int64, v7, v8 int32) int32
 	Xpath_readlink(v0, v1, v2, v3, v4, v5 int32) int32
 	Xpath_rename(v0, v1, v2, v3, v4, v5 int32) int32

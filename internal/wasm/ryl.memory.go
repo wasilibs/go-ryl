@@ -2,4 +2,4 @@
 
 package wasm2go
 
-const initialPages = 30
+const initialPages = 35
