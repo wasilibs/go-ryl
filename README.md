@@ -1,14 +1,12 @@
 # go-ryl
 
-go-ryl is a distribution of [ryl][1], that can be built with Go. It does not actually reimplement any
-functionality of ryl in Go, instead building it into a WebAssembly binary, and
-executing with the pure Go Wasm runtime [wazero][2]. This means that `go install` or `go run`
-can be used to execute it, with no need to rely on separate package managers such as cargo,
-on any platform that Go supports.
+go-ryl packages [ryl][1] as a Go command. It embeds the WebAssembly binary and runs it
+with [wazy][2], a pure Go Wasm runtime. You can use `go install` or `go run` without
+installing Rust or a separate Wasm runtime.
 
 ## Installation
 
-Install the plugin you want using `go install`.
+Install ryl using `go install`.
 
 ```bash
 go install github.com/wasilibs/go-ryl/cmd/ryl@latest
@@ -21,4 +19,4 @@ go run github.com/wasilibs/go-ryl/cmd/ryl@latest .
 ```
 
 [1]: https://github.com/owenlamont/ryl
-[2]: https://wazero.io/
+[2]: https://github.com/samyfodil/wazy
