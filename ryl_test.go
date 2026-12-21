@@ -2,11 +2,37 @@ package yamllint
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/wasilibs/go-ryl/internal/runner"
 )
+
+func TestFormatParentPath(t *testing.T) {
+	dir := t.TempDir()
+	cwd := filepath.Join(dir, "nested")
+	if err := os.Mkdir(cwd, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "test.yaml")
+	if err := os.WriteFile(path, []byte("key:    value\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if code := runner.Run("ryl", []string{"format", "../test.yaml"}, strings.NewReader(""), &stdout, &stderr, cwd); code != 0 {
+		t.Fatalf("format exited with %d\n%s%s", code, stdout.String(), stderr.String())
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "key: value\n"; string(got) != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
 
 func TestRuns(t *testing.T) {
 	stdin := bytes.Buffer{}
