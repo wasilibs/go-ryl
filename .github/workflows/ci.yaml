@@ -10,7 +10,7 @@ on:
 
 jobs:
   build:
-    uses: wasilibs/actions/.github/workflows/ci.yaml@da5dac8d30b05c136d2a204f89cbf0bffe2102be # main
+    uses: wasilibs/actions/.github/workflows/ci.yaml@d749fffb1f6e9d7e3c6df5c1892183eb9d4cc9f9 # main
     secrets: inherit
     with:
       snapshot: false
